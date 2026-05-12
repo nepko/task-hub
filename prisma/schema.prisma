@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model DeptConfig {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  tasks     Task[]
+}
+
+model CategoryConfig {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  icon      String?
+  template  String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  tasks     Task[]
+}
+
+model Tag {
+  id    String   @id @default(cuid())
+  name  String   @unique
+  color String?
+  tasks TaskTag[]
+}
+
+model TaskTemplate {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  priority     String   @default("medium")
+  deptId       String?
+  categoryId   String?
+  subtasks     String   @default("[]")  // JSON array of subtask titles
+  tagIds       String   @default("[]")  // JSON array of tag IDs
+  createdAt    DateTime @default(now())
+}
+
+model Task {
+  id           String    @id @default(cuid())
+  title        String
+  description  String?
+  status       String    @default("todo")
+  priority     String    @default("medium")
+  dueDate      DateTime?
+  deptId       String?
+  dept         DeptConfig?     @relation(fields: [deptId], references: [id])
+  categoryId   String?
+  category     CategoryConfig? @relation(fields: [categoryId], references: [id])
+  customFields String    @default("{}")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tags        TaskTag[]
+  files       TaskFile[]
+  subtasks    Subtask[]
+  parent      Task?  @relation("TaskSubtask", fields: [parentId], references: [id])
+  parentId    String?
+  children    Task[] @relation("TaskSubtask")
+  linksA      TaskLink[] @relation("LinkA")
+  linksB      TaskLink[] @relation("LinkB")
+}
+
+model TaskLink {
+  id       String @id @default(cuid())
+  taskAId  String
+  taskA    Task   @relation("LinkA", fields: [taskAId], references: [id], onDelete: Cascade)
+  taskBId  String
+  taskB    Task   @relation("LinkB", fields: [taskBId], references: [id], onDelete: Cascade)
+  @@unique([taskAId, taskBId])
+}
+
+model TaskTag {
+  taskId String
+  tagId  String
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@id([taskId, tagId])
+}
+
+model TaskFile {
+  id           String   @id @default(cuid())
+  taskId       String
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  filename     String
+  originalName String
+  path         String
+  folderPath   String   @default("")
+  size         Int
+  mimeType     String
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  versions     FileVersion[]
+}
+
+model FileVersion {
+  id        String   @id @default(cuid())
+  fileId    String
+  file      TaskFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  version   Int
+  path      String
+  size      Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model Subtask {
+  id        String  @id @default(cuid())
+  title     String
+  completed Boolean @default(false)
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  order     Int     @default(0)
+}
